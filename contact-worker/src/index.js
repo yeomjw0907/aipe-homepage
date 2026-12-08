@@ -44,19 +44,22 @@ export default {
     } catch {
       return json({ ok: false, error: 'bad_json' }, 400, h);
     }
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return json({ ok: false, error: 'bad_json' }, 400, h);
 
-    // 스팸 방지: 숨김 칸(website)이 채워졌거나, 페이지를 연 지 3초 안에 보낸 경우 조용히 무시
-    if (d.website) return json({ ok: true }, 200, h);
-    if (typeof d.elapsed === 'number' && d.elapsed < 3000) return json({ ok: true }, 200, h);
+    // 스팸 의심: 숨김 칸(website)이 채워졌거나 페이지를 연 지 3초 안에 보낸 경우.
+    // 실제 신청이 버려지지 않도록 메일은 보내되 제목에 [스팸 의심]을 붙인다.
+    const suspect = Boolean(d.website) || (typeof d.elapsed === 'number' && d.elapsed < 3000);
 
-    const who = WHO_OPTIONS.includes(d.who) ? d.who : '기타';
+    if (!WHO_OPTIONS.includes(d.who)) return json({ ok: false, error: 'who' }, 400, h);
+    const who = d.who;
     const name = clean(d.name, LIMITS.name);
     const phone = clean(d.phone, LIMITS.phone);
     const org = clean(d.org, LIMITS.org);
     const msg = clean(d.msg, LIMITS.msg);
 
     if (!name || !phone) return json({ ok: false, error: 'required' }, 400, h);
-    if (!/^[0-9+\-\s()]{8,}$/.test(phone)) return json({ ok: false, error: 'phone' }, 400, h);
+    const digits = phone.replace(/\D/g, '').length;
+    if (!/^[0-9+\-\s()]+$/.test(phone) || digits < 9 || digits > 15) return json({ ok: false, error: 'phone' }, 400, h);
     if (d.consent !== true) return json({ ok: false, error: 'consent' }, 400, h);
 
     const now = new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
@@ -79,17 +82,23 @@ export default {
       .join('')}</table></div>`;
     const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
 
-    const res = await fetch('https://api.resend.com/emails', {
+    let res;
+    try {
+      res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: env.MAIL_FROM,
         to: String(env.MAIL_TO).split(',').map((s) => s.trim()),
-        subject: `[AIPE 상담 신청] ${who} · ${name}`,
+        subject: `${suspect ? '[스팸 의심] ' : ''}[AIPE 상담 신청] ${who} · ${name}`,
         html,
         text,
       }),
-    });
+      });
+    } catch (e) {
+      console.log('resend fetch failed', String(e));
+      return json({ ok: false, error: 'send' }, 502, h);
+    }
 
     if (!res.ok) {
       console.log('resend error', res.status, await res.text());
