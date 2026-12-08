@@ -1,0 +1,12 @@
+name = "aipe-contact"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+MAIL_TO = "adse232@naver.com"
+MAIL_FROM = "AIPE 홈페이지 <noreply@aipe.kr>"
+ALLOWED_ORIGINS = "https://aipe.kr,https://www.aipe.kr"
+
+# 비밀값(RESEND_API_KEY)은 이 파일에 넣지 않습니다:
+#   npx wrangler secret put RESEND_API_KEY

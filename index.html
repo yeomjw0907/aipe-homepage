@@ -162,6 +162,78 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <h2 style="font-size:20px;margin-top:24px">체험 수업 · 상담 문의</h2>
 <p>에이프(AIPE) · 대표 허원무 · 사업자등록번호 109-30-95515<br>강원특별자치도 춘천시 공지로 305, 4층 1호<br>이메일 <a href="mailto:adse232@naver.com">adse232@naver.com</a> · 전화 <a href="tel:+821092359136">010-9235-9136</a></p>
 </main>
+<script id="aipe-contact-js">
+(function () {
+  var ENDPOINT = 'https://aipe-contact.aipe-contact.workers.dev';
+  var t0 = Date.now();
+  var busy = false;
+
+  function form() { var n = document.getElementById('c-name'); return n && n.closest('form'); }
+  function val(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+
+  function status(f, text, ok) {
+    var s = f.querySelector('#aipe-contact-status');
+    if (!s) {
+      s = document.createElement('p');
+      s.id = 'aipe-contact-status';
+      s.setAttribute('role', 'status');
+      s.style.cssText = 'grid-column:1/-1;margin:0;font-size:15px;font-weight:700;text-align:center';
+      f.appendChild(s);
+    }
+    s.style.color = ok ? '#1B7A3D' : '#C0392B';
+    s.textContent = text;
+  }
+
+  function honeypot(f) {
+    if (f.querySelector('input[name="website"]')) return;
+    var hp = document.createElement('input');
+    hp.type = 'text'; hp.name = 'website'; hp.tabIndex = -1; hp.autocomplete = 'off';
+    hp.setAttribute('aria-hidden', 'true');
+    hp.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0';
+    f.appendChild(hp);
+  }
+
+  new MutationObserver(function () { var f = form(); if (f) honeypot(f); })
+    .observe(document, { childList: true, subtree: true });
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('button');
+    var f = form();
+    if (!btn || !f || !f.contains(btn) || btn.type !== 'button') return;
+    e.preventDefault();
+    if (busy) return;
+
+    var consent = f.querySelector('input[type="checkbox"]');
+    var data = {
+      who: val('c-who'), name: val('c-name'), phone: val('c-phone'),
+      org: val('c-org'), msg: val('c-msg'),
+      consent: !!(consent && consent.checked),
+      website: (f.querySelector('input[name="website"]') || {}).value || '',
+      elapsed: Date.now() - t0
+    };
+    if (!data.name) return status(f, '성함을 입력해 주세요.');
+    if (!/^[0-9+\-\s()]{8,}$/.test(data.phone)) return status(f, '연락처를 정확히 입력해 주세요.');
+    if (!data.consent) return status(f, '개인정보 수집·이용에 동의해 주세요.');
+
+    busy = true;
+    var label = btn.textContent;
+    btn.textContent = '보내는 중…'; btn.disabled = true; btn.style.opacity = '0.7';
+    fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (res) {
+        if (res && res.ok) {
+          status(f, '상담 신청이 접수되었습니다. 담당자가 곧 연락드리겠습니다.', true);
+          ['c-name', 'c-phone', 'c-org', 'c-msg'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+          if (consent) consent.checked = false;
+        } else {
+          status(f, '전송에 실패했습니다. 잠시 후 다시 시도하시거나 010-9235-9136으로 연락 주세요.');
+        }
+      })
+      .catch(function () { status(f, '전송에 실패했습니다. 잠시 후 다시 시도하시거나 010-9235-9136으로 연락 주세요.'); })
+      .then(function () { busy = false; btn.textContent = label; btn.disabled = false; btn.style.opacity = ''; });
+  }, true);
+})();
+</script>
 
   <div id="__bundler_placeholder">Loading AIPE 에이프 — 대근육 측정에 근거한 전문 유아체육 프로그램...</div>
   <div id="__bundler_loading">Unpacking...</div>
